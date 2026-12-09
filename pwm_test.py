@@ -1,18 +1,17 @@
 import time
+import argparse
 from pathlib import Path
 
-# GPIO, controller address, frequency (Hz), duty cycle (%)
+FREQUENCY = 1000  # Hz
+
 CHANNELS = [
-    ("GPIO3_C2", "febf0020", 1000, 0),
-    ("GPIO1_A3", "fd8b0010", 1000, 0),
-    ("GPIO4_C1", "febd0020", 1000, 0),
+    ("PWM3", "GPIO3_C2", "febf0020"),
+    ("PWM4", "GPIO1_A3", "fd8b0010"),
+    ("PWM5", "GPIO4_C1", "febd0020"),
 ]
 
 def write(path, value):
-    try:
-        path.write_text(str(value))
-    except OSError as e:
-        raise RuntimeError(f"{path} = {value}: {e}") from e
+    path.write_text(str(value))
 
 def read(path):
     return int(path.read_text().strip())
@@ -26,7 +25,6 @@ def find_chip(address):
 def configure(pwm, period, duty):
     if read(pwm / "enable"):
         write(pwm / "enable", 0)
-
     if read(pwm / "duty_cycle"):
         write(pwm / "duty_cycle", 0)
 
@@ -36,13 +34,25 @@ def configure(pwm, period, duty):
     write(pwm / "enable", 1)
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("pwm3", type=float)
+    parser.add_argument("pwm4", type=float)
+    parser.add_argument("pwm5", type=float)
+    parser.add_argument("--freq", type=float, default=FREQUENCY)
+    args = parser.parse_args()
+
+    duties = [args.pwm3, args.pwm4, args.pwm5]
+
+    if not all(0 <= d <= 100 for d in duties):
+        parser.error("Duty cycles must be between 0 and 100")
+    if not args.freq > 0:
+        parser.error("Frequency must be positive")
+
+    period = round(1e9 / args.freq)
     active = []
 
     try:
-        for gpio, address, hz, percent in CHANNELS:
-            if hz <= 0 or not 0 <= percent <= 100:
-                raise ValueError(f"Invalid settings for {gpio}")
-
+        for (name, gpio, address), percent in zip(CHANNELS, duties):
             chip = find_chip(address)
             pwm = chip / "pwm0"
 
@@ -54,30 +64,26 @@ def main():
                     break
                 time.sleep(0.01)
             else:
-                raise RuntimeError(f"Export timed out: {pwm}")
+                raise RuntimeError(f"Export timed out: {name}")
 
-            period = round(1e9 / hz)
             duty = round(period * percent / 100)
-
             active.append(pwm)
             configure(pwm, period, duty)
 
-            print(f"{gpio}: {hz} Hz, {percent}% duty, normal polarity")
+            print(f"{name} ({gpio}): {percent}% at {args.freq} Hz")
 
-        print("All PWM channels running. Ctrl+C to stop.")
+        print("Running. Press Ctrl+C to stop.")
 
         while True:
             time.sleep(1)
 
     except KeyboardInterrupt:
-        print("\nStopping PWM outputs...")
-    except Exception as e:
-        print(f"Error: {e}")
+        print("\nStopping all PWM outputs.")
     finally:
         for pwm in active:
             try:
                 write(pwm / "duty_cycle", 0)
-            except Exception as e:
+            except OSError as e:
                 print(f"Cleanup error: {e}")
 
 if __name__ == "__main__":
