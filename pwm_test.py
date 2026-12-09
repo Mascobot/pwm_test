@@ -2,12 +2,10 @@ import time
 import argparse
 from pathlib import Path
 
-FREQUENCY = 1000  # Hz
-
 CHANNELS = [
     ("PWM3", "GPIO3_C2", "febf0020"),
     ("PWM4", "GPIO1_A3", "fd8b0010"),
-    ("PWM5", "GPIO4_C1", "febd0020"),
+    ("PWM2", "GPIO3_B6", "febf0010"),
 ]
 
 def write(path, value):
@@ -37,16 +35,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("pwm3", type=float)
     parser.add_argument("pwm4", type=float)
-    parser.add_argument("pwm5", type=float)
-    parser.add_argument("--freq", type=float, default=FREQUENCY)
+    parser.add_argument("pwm2", type=float)
+    parser.add_argument("--freq", type=float, default=1000)
     args = parser.parse_args()
 
-    duties = [args.pwm3, args.pwm4, args.pwm5]
+    duties = [args.pwm3, args.pwm4, args.pwm2]
 
     if not all(0 <= d <= 100 for d in duties):
         parser.error("Duty cycles must be between 0 and 100")
-    if not args.freq > 0:
-        parser.error("Frequency must be positive")
+
+    if not 0 < args.freq <= 1e9:
+        parser.error("Invalid frequency")
 
     period = round(1e9 / args.freq)
     active = []
