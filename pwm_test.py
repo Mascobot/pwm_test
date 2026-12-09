@@ -5,7 +5,7 @@ from pathlib import Path
 CHANNELS = [
     ("GPIO3_C2", "febf0020", 1000, 0),
     ("GPIO1_A3", "fd8b0010", 1000, 0),
-    ("GPIO4_C1", "febd0020", 1000, 100),
+    ("GPIO4_C1", "febd0020", 1000, 0),
 ]
 
 def write(path, value):
