@@ -89,7 +89,7 @@ def setup():
         target = <&pwm6>;
         __overlay__ {{
             status = "okay";
-            pinctrl-names = "default";
+            pinctrl-names = "active";
             pinctrl-0 = <&{ref}>;
         }};
     }};
@@ -120,6 +120,9 @@ def setup():
             node = symbol(controller)
             if command('fdtget', '-t', 's', merged, node, 'status') != 'okay':
                 raise RuntimeError(f'{controller} was not enabled in the merged device tree')
+        pwm6_node = symbol('pwm6')
+        if 'active' not in command('fdtget', '-t', 's', merged, pwm6_node, 'pinctrl-names').split():
+            raise RuntimeError('PWM6 is missing the vendor driver active pinctrl state')
         updated = original
         for key, values in [('overlays', selected), ('user_overlays', selected_user)]:
             if not values:
