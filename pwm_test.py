@@ -26,14 +26,18 @@ def find_chip(address):
 def configure(pwm, period, duty):
     if read(pwm / "enable"):
         write(pwm / "enable", 0)
+
     if read(pwm / "duty_cycle"):
         write(pwm / "duty_cycle", 0)
+
     write(pwm / "period", period)
+    write(pwm / "polarity", "normal")
     write(pwm / "duty_cycle", duty)
     write(pwm / "enable", 1)
 
 def main():
     active = []
+
     try:
         for gpio, address, hz, percent in CHANNELS:
             if hz <= 0 or not 0 <= percent <= 100:
@@ -57,7 +61,8 @@ def main():
 
             active.append(pwm)
             configure(pwm, period, duty)
-            print(f"{gpio}: {hz} Hz, {percent}% duty")
+
+            print(f"{gpio}: {hz} Hz, {percent}% duty, normal polarity")
 
         print("All PWM channels running. Ctrl+C to stop.")
 
@@ -71,8 +76,7 @@ def main():
     finally:
         for pwm in active:
             try:
-                if read(pwm / "enable"):
-                    write(pwm / "enable", 0)
+                write(pwm / "duty_cycle", 0)
             except Exception as e:
                 print(f"Cleanup error: {e}")
 
